@@ -4,6 +4,10 @@ Fast, zero-telemetry Windows-style `Alt+Tab` / `Cmd+Tab` window switcher for mac
 
 [English](#english) · [Русский](#русский)
 
+![WinTab Live Previews — balanced 6+5 grid with native window controls](assets/preview-live.png)
+
+![WinTab Zero Screen Recording Mode — Accessibility only, 0 privacy alerts](assets/preview-compact.png)
+
 ---
 
 ## English
