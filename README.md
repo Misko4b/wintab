@@ -1,31 +1,22 @@
 # WinTab
 
-Ultra-fast, zero-telemetry Windows-style `Alt+Tab` / `Cmd+Tab` window switcher for macOS, built in **Rust** + a thin native macOS Cocoa/CoreGraphics bridge.
+Fast, zero-telemetry Windows-style `Alt+Tab` / `Cmd+Tab` window switcher for macOS, written in Rust + native Cocoa.
 
-Сверхбыстрый нативный аналог Windows Alt+Tab для macOS на **Rust** без телеметрии, без сторонних крейтов и без постоянной записи экрана в фоне.
-
----
-
-## Highlights / Особенности
-
-- **Zero dependencies & zero telemetry:** 0 third-party Rust crates, 0 networking frameworks linked (verifiable via `otool -L`), ~520 KB native Mach-O binary, ~13 MB RAM, ~0% idle CPU.
-- **Instant fast-switch (< 5 ms):** rapid `⌘ + Tab` taps (< 70 ms) switch immediately between your last two windows without flashing the UI; holding `⌘` (or tapping `Tab` twice) reveals the floating glass grid.
-- **No continuous background screen recording:** never starts an `SCStream`. Window previews are captured strictly single-shot on demand (`CGSHWCaptureWindowList` with `SCScreenshotManager` fallback) and downscaled to `480×300` in a bounded LRU cache.
-- **Optional "Zero Screen Recording" mode:** toggleable in one click from the menu bar — makes zero screen-capture API calls, requires only Accessibility, and triggers zero macOS screen-recording alerts.
-- **Rock-solid multi-monitor & Spaces tracking:** decoupled from screen capture, resilient per-PID Accessibility cache, multi-display active Space detection, automatic `CGEventTap` self-healing after sleep/wake/timeouts.
-- **Balanced compact grid & native controls:** evenly balanced rows with no lonely single-window orphan rows (e.g. 11 windows → `6 + 5`), plus native macOS traffic lights + Quit App (`🔴 Close · 🟡 Minimize · 🟢 Fullscreen | ⏻ Quit ⌘Q`) on every card.
-- **Layout-independent hotkeys:** works identically on English, Russian, or any other keyboard layout.
+[English](#english) · [Русский](#русский)
 
 ---
 
-## Quick Install / Установка (macOS 14+)
+## English
 
-### Requirements / Требования
-- macOS 14.0 or newer (Apple Silicon or Intel)
-- Xcode Command Line Tools (`xcode-select --install`)
-- Rust toolchain 1.85+ (`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`)
+### What it does
+- **Instant switching (< 5 ms):** quick `⌘+Tab` taps switch between your last two windows immediately with no UI flash; holding `⌘` shows a compact balanced window grid.
+- **No background screen recording:** captures previews single-shot on demand (never runs a continuous `SCStream`). Includes a 1-click **"Zero Screen Recording"** mode (icons + titles only, zero macOS alerts).
+- **Reliable multi-monitor & Spaces:** tracks all windows (including minimized, hidden, and other Spaces) independently of screen capture; auto-recovers after sleep/wake.
+- **Native window controls on every card:** `🔴 Close` · `🟡 Minimize` · `🟢 Fullscreen` · `⏻ Quit App (⌘Q)`.
+- **Private & lightweight:** 0 external Rust crates, 0 network frameworks (`otool -L`), ~520 KB binary, ~13 MB RAM.
 
-### Build & Install in 2 commands / Сборка и установка
+### Install (macOS 14+, Apple Silicon & Intel)
+Requires [Xcode Command Line Tools](https://developer.apple.com/xcode/) (`xcode-select --install`) and [Rust 1.85+](https://rustup.rs/).
 
 ```bash
 git clone https://github.com/Misko4b/wintab.git
@@ -33,69 +24,54 @@ cd wintab
 ./scripts/install.sh
 ```
 
-What `./scripts/install.sh` does:
-1. Compiles the optimized Rust + Objective-C release binary and packages `dist/WinTab.app` (with native generated icon and ad-hoc signature).
-2. Copies `WinTab.app` to `/Applications/WinTab.app`.
-3. Installs a LaunchAgent (`~/Library/LaunchAgents/com.wintab.app.plist`) so WinTab starts automatically at login.
-4. Launches WinTab in the menu bar.
+This builds `WinTab.app`, copies it to `/Applications`, enables LaunchAgent autostart, and launches WinTab in the menu bar.
 
-### Build only (without installing)
-```bash
-./scripts/bundle.sh
-./dist/WinTab.app/Contents/MacOS/WinTab --diagnose
-```
+**First-run permissions:**
+1. **System Settings → Privacy & Security → Accessibility** → enable **WinTab** *(required)*.
+2. **Screen & System Audio Recording** → enable **WinTab** *(optional, only for live thumbnails)*.
 
-### Uninstall / Удаление
-```bash
-./scripts/uninstall.sh
-```
+### How to use
+- `⌘+Tab` / `⌥+Tab` *(configurable in menu bar)* — switch all windows (works on any keyboard layout)
+- `⌘+Shift+Tab` — cycle backwards · `⌘+\`` — current app windows only
+- `← → ↑ ↓` — grid navigation · `1–9` — jump to window · `Esc` — cancel
+- While open: `W` close · `M` minimize · `F` fullscreen · `Q` quit app · `H` hide app (or click the card buttons)
+
+**Uninstall:** `./scripts/uninstall.sh`
 
 ---
 
-## macOS Permissions / Разрешения
+## Русский
 
-1. **Accessibility (Универсальный доступ)** — **required**: needed to intercept `⌘+Tab` / `⌥+Tab`, read window titles, and focus exact windows.
-   - *System Settings → Privacy & Security → Accessibility → enable WinTab* (auto-activates within 1–3 seconds, no restart needed).
-2. **Screen & System Audio Recording (Запись экрана)** — **optional**: needed only if you want live pixel window previews.
-   - If you prefer never granting Screen Recording, switch to **«Без записи экрана»** in the WinTab menu bar.
+### Что умеет
+- **Мгновенное переключение (< 5 мс):** короткое нажатие `⌘+Tab` сразу перекидывает на прошлое окно без мигания интерфейса; удержание `⌘` открывает компактную ровную сетку окон.
+- **Без постоянной записи экрана в фоне:** превью снимаются одиночным кадром по запросу (без `SCStream`). В меню-баре есть режим **«Без записи экрана»** — только иконки и заголовки, ноль системных предупреждений.
+- **Стабильная работа на нескольких мониторах и Spaces:** показывает обычные, свернутые, скрытые окна и другие рабочие столы, сам восстанавливает перехват после сна.
+- **Кнопки управления на каждой карточке:** `🔴 Закрыть` · `🟡 Свернуть` · `🟢 Полный экран` · `⏻ Выйти из приложения (⌘Q)`.
+- **Без телеметрии и лишней нагрузки:** 0 сторонних крейтов, 0 сетевых фреймворков (`otool -L`), бинарник ~520 КБ, ~13 МБ RAM.
 
-> **Note after rebuilding locally:** because local builds use an ad-hoc signature, macOS TCC ties permissions to the binary hash. After rebuilding and reinstalling, refresh permissions cleanly with:
-> ```bash
-> tccutil reset Accessibility com.wintab.app && tccutil reset ScreenCapture com.wintab.app && pkill -x WinTab && open /Applications/WinTab.app
-> ```
-
----
-
-## Shortcuts / Горячие клавиши
-
-| Key | Action |
-|---|---|
-| `⌘ + Tab` (or `⌥ + Tab` / Both) | Switch between all windows in MRU order (configurable in menu bar) |
-| `⌘ + Shift + Tab` | Cycle backwards |
-| `⌘ + \`` (`ё`) | Cycle windows of the currently active app only |
-| `←` `→` `↑` `↓` | 2D balanced grid navigation |
-| `1` – `9` | Instant jump to window 1–9 |
-| `W` or `🔴` | Close window |
-| `M` or `🟡` | Minimize / unminimize window |
-| `F` or `🟢` | Toggle fullscreen / zoom |
-| `Q` or `⏻` | Quit application completely (`⌘Q`) |
-| `H` | Hide / unhide application |
-| `Esc` | Cancel without switching |
-
----
-
-## Privacy Verification / Проверка приватности
-
-You can verify at any time that WinTab links **zero** networking or telemetry libraries:
+### Установка (macOS 14+, Apple Silicon и Intel)
+Нужны Xcode Command Line Tools (`xcode-select --install`) и [Rust 1.85+](https://rustup.rs/).
 
 ```bash
-otool -L /Applications/WinTab.app/Contents/MacOS/WinTab
+git clone https://github.com/Misko4b/wintab.git
+cd wintab
+./scripts/install.sh
 ```
 
-Only standard Apple UI/window frameworks (`Cocoa`, `AppKit`, `Foundation`, `CoreGraphics`, `CoreFoundation`, `ApplicationServices`, `QuartzCore`, `ScreenCaptureKit`, `UniformTypeIdentifiers`) are linked, and `Cargo.toml` has **zero** external dependencies.
+Скрипт соберёт `WinTab.app`, положит его в `/Applications`, настроит автозапуск с macOS и сразу запустит программу в меню-баре.
+
+**Разрешения при первом запуске:**
+1. **Системные настройки → Конфиденциальность и безопасность → Универсальный доступ (Accessibility)** → включить **WinTab** *(обязательно)*.
+2. **Запись экрана и системного аудио** → включить **WinTab** *(опционально, только для живых превью)*.
+
+### Как пользоваться
+- `⌘+Tab` / `⌥+Tab` *(выбирается в меню-баре)* — переключение по всем окнам (работает и на RU, и на EN раскладке)
+- `⌘+Shift+Tab` — назад · `⌘+\`` (`ё`) — только окна текущего приложения
+- `← → ↑ ↓` — навигация по сетке · `1–9` — быстрый переход · `Esc` — отмена
+- Пока открыто окно: `W` закрыть · `M` свернуть · `F` полный экран · `Q` завершить приложение · `H` скрыть (или клик по кнопкам на карточке)
+
+**Удаление:** `./scripts/uninstall.sh`
 
 ---
 
-## License
-
-[MIT](LICENSE)
+MIT License — see [LICENSE](LICENSE).
