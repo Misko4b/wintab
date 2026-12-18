@@ -403,6 +403,7 @@ pub extern "C" fn wintab_rust_on_windows_snapshot(
     items: *const WinTabNativeWindow,
     count: usize,
     active_space_id: u64,
+    frontmost_pid: i32,
 ) {
     let mut raw = Vec::with_capacity(count);
     if !items.is_null() && count > 0 {
@@ -429,11 +430,19 @@ pub extern "C" fn wintab_rust_on_windows_snapshot(
         }
     }
 
+    let front_opt = if frontmost_pid > 0 {
+        Some(frontmost_pid)
+    } else {
+        None
+    };
+
     let (effects, preview_mode, language) = {
         let mut guard = state().lock().unwrap();
         let pm = guard.config.preview_mode;
         let lang = guard.config.language;
-        let effects = guard.engine.on_windows_snapshot(raw, active_space_id);
+        let effects = guard
+            .engine
+            .on_windows_snapshot(raw, active_space_id, front_opt);
         (effects, pm, lang)
     };
     execute_effects(effects, preview_mode, language);

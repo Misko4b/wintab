@@ -165,8 +165,11 @@ impl SwitcherEngine {
         &mut self,
         raw: Vec<WindowInfo>,
         active_space_id: u64,
+        frontmost_pid: Option<i32>,
     ) -> Vec<SwitcherEffect> {
-        let live_ids = self.registry.update_snapshot(raw, active_space_id);
+        let live_ids = self
+            .registry
+            .update_snapshot(raw, active_space_id, frontmost_pid);
         vec![SwitcherEffect::EvictThumbnailsExcept(live_ids)]
     }
 
@@ -295,10 +298,22 @@ impl SwitcherEngine {
             return Vec::new();
         }
 
+        // Normally index 0 is the currently active window, so Cmd+Tab selects index 1 (previous window).
+        // Safety net for fullscreen / SpaceScope::Current edge cases: if the actual frontmost app is
+        // NOT represented at items[0] (and items[0] is not focused), then items[0] is ALREADY a
+        // different window — select index 0 so quick Cmd+Tab switches directly to the previous window
+        // instead of skipping over it!
+        let front_represented_at_zero = match self.registry.frontmost_pid() {
+            Some(fpid) => items[0].is_focused || items[0].pid == fpid,
+            None => true,
+        };
+
         let selected = if items.len() == 1 {
             0
         } else if reverse {
             items.len() - 1
+        } else if !front_represented_at_zero {
+            0
         } else {
             1
         };
@@ -594,6 +609,7 @@ mod tests {
                 mk_win(3, 30, "Code", "Editor"),
             ],
             1,
+            None,
         );
         engine.on_window_focused(1, 10, &cfg);
         engine.on_window_focused(2, 20, &cfg);
@@ -638,6 +654,7 @@ mod tests {
                 mk_win(3, 30, "C", "3"),
             ],
             1,
+            None,
         );
         let fx1 = engine.handle_input(InputEvent::TriggerNext, &cfg);
         let token = match fx1[0] {
@@ -667,7 +684,7 @@ mod tests {
         let wins = (1..=11)
             .map(|i| mk_win(i, i as i32 * 10, "App", &format!("Win {i}")))
             .collect();
-        engine.on_windows_snapshot(wins, 1);
+        engine.on_windows_snapshot(wins, 1, None);
         engine.handle_input(InputEvent::TriggerNext, &cfg);
         assert_eq!(SwitcherEngine::compute_rows(11), 2);
         assert_eq!(engine.columns, 6);
@@ -702,6 +719,7 @@ mod tests {
                 mk_win(3, 30, "Code", "C"),
             ],
             1,
+            None,
         );
         engine.handle_input(InputEvent::TriggerPrev, &cfg);
         assert_eq!(engine.selected, 2);
@@ -738,6 +756,7 @@ mod tests {
                 mk_win(30, 3, "C", "3"),
             ],
             1,
+            None,
         );
         engine.handle_input(InputEvent::TriggerNext, &cfg);
         let fx = engine.handle_input(InputEvent::Number(2), &cfg);
@@ -759,6 +778,7 @@ mod tests {
                 mk_win(102, 10, "Chrome", "Tab B"),
             ],
             1,
+            Some(10),
         );
         engine.on_window_focused(101, 10, &cfg);
 
@@ -781,6 +801,7 @@ mod tests {
                 mk_win(3, 20, "Code", "C"),
             ],
             1,
+            None,
         );
         engine.handle_input(InputEvent::TriggerNext, &cfg);
         assert_eq!(engine.items[engine.selected].pid, 10);
@@ -790,5 +811,77 @@ mod tests {
         assert!(engine.active);
         assert_eq!(engine.items.len(), 1);
         assert_eq!(engine.items[0].window_id, 3);
+    }
+
+    #[test]
+    fn issue1_fullscreen_quick_cmd_tab_switches_back_to_previous_desktop_window() {
+        let cfg = Config::default();
+        let mut engine = SwitcherEngine::new();
+
+        let mut desktop_prev = mk_win(100, 10, "Chrome", "Docs");
+        desktop_prev.is_on_current_space = false;
+        desktop_prev.space_id = 1;
+
+        let mut desktop_older = mk_win(200, 20, "Code", "main.rs");
+        desktop_older.is_on_current_space = false;
+        desktop_older.space_id = 1;
+
+        let mut game_fs = mk_win(500, 50, "Dota 2", "Dota 2");
+        game_fs.is_fullscreen = true;
+        game_fs.is_focused = true;
+        game_fs.is_on_current_space = true;
+        game_fs.space_id = 9;
+
+        engine.on_windows_snapshot(
+            vec![desktop_older.clone(), desktop_prev.clone(), game_fs.clone()],
+            9,
+            Some(50),
+        );
+        engine.on_window_focused(200, 20, &cfg);
+        engine.on_window_focused(100, 10, &cfg);
+        engine.on_window_focused(500, 50, &cfg);
+
+        // Quick Cmd+Tab out of fullscreen game -> immediately targets Chrome (100), not older window!
+        engine.handle_input(InputEvent::TriggerNext, &cfg);
+        assert_eq!(engine.items[0].window_id, 500);
+        assert_eq!(engine.selected, 1);
+        let fx = engine.handle_input(InputEvent::ModifierReleased, &cfg);
+        assert!(fx.contains(&SwitcherEffect::FocusWindow {
+            window_id: 100,
+            pid: 10
+        }));
+    }
+
+    #[test]
+    fn issue1_missing_frontmost_app_selects_index_zero_instead_of_skipping_previous() {
+        let cfg = Config::default();
+        let mut engine = SwitcherEngine::new();
+
+        let mut prev = mk_win(100, 10, "Chrome", "Docs");
+        prev.is_on_current_space = false;
+        let mut older = mk_win(200, 20, "Code", "main.rs");
+        older.is_on_current_space = false;
+
+        engine.on_windows_snapshot(vec![older, prev], 9, Some(999));
+        engine.on_window_focused(200, 20, &cfg);
+        engine.on_window_focused(100, 10, &cfg);
+        // Simulate an exclusive fullscreen app (pid 999) not appearing in the snapshot at all:
+        engine.on_windows_snapshot(
+            vec![
+                mk_win(200, 20, "Code", "main.rs"),
+                mk_win(100, 10, "Chrome", "Docs"),
+            ],
+            9,
+            Some(999),
+        );
+
+        engine.handle_input(InputEvent::TriggerNext, &cfg);
+        assert_eq!(engine.items[0].window_id, 100);
+        assert_eq!(engine.selected, 0);
+        let fx = engine.handle_input(InputEvent::ModifierReleased, &cfg);
+        assert!(fx.contains(&SwitcherEffect::FocusWindow {
+            window_id: 100,
+            pid: 10
+        }));
     }
 }

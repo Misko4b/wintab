@@ -121,7 +121,8 @@ extern void    wintab_rust_on_window_focused(uint32_t window_id, int32_t pid);
 extern void    wintab_rust_on_app_terminated(int32_t pid);
 extern void    wintab_rust_on_windows_snapshot(const WinTabNativeWindow *items,
                                                size_t count,
-                                               uint64_t active_space_id);
+                                               uint64_t active_space_id,
+                                               int32_t frontmost_pid);
 extern void    wintab_rust_on_menu_action(int32_t action, int32_t value);
 extern int32_t wintab_rust_is_switcher_active(void);
 extern int32_t wintab_rust_get_shortcut_mode(void);
@@ -194,6 +195,7 @@ void wintab_event_tap_notify_dismissed(void);
 void wintab_window_ops_init(void);
 void wintab_window_ops_refresh_observers(void);
 void wintab_window_ops_enumerate(BOOL sync_fast);
+void wintab_window_ops_on_space_changed(void);
 uint32_t wintab_window_ops_focused_window_id(pid_t pid);
 
 void wintab_capture_init(void);

@@ -333,6 +333,7 @@ static WinTabAppDelegate *g_delegate = nil;
 }
 
 - (void)onSpaceChanged:(NSNotification *)note {
+    wintab_window_ops_on_space_changed();
     wintab_window_ops_enumerate(NO);
 }
 

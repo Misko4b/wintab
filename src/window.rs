@@ -92,6 +92,7 @@ pub struct WindowRegistry {
     mru_clock: u64,
     last_focused_window: Option<u32>,
     last_focused_pid: Option<i32>,
+    frontmost_pid: Option<i32>,
     active_space_id: u64,
 }
 
@@ -122,11 +123,13 @@ impl WindowRegistry {
     }
 
     pub fn current_focused_pid(&self) -> Option<i32> {
-        self.windows
-            .iter()
-            .find(|w| w.is_focused)
-            .map(|w| w.pid)
+        self.frontmost_pid
+            .or_else(|| self.windows.iter().find(|w| w.is_focused).map(|w| w.pid))
             .or(self.last_focused_pid)
+    }
+
+    pub fn frontmost_pid(&self) -> Option<i32> {
+        self.frontmost_pid
     }
 
     pub fn remove_app(&mut self, pid: i32) {
@@ -156,8 +159,18 @@ impl WindowRegistry {
     /// Replaces the current window table with a fresh deduplicated snapshot,
     /// preserving MRU timestamps and pruning closed windows.
     /// Returns the list of currently alive window IDs.
-    pub fn update_snapshot(&mut self, raw: Vec<WindowInfo>, active_space_id: u64) -> Vec<u32> {
+    pub fn update_snapshot(
+        &mut self,
+        raw: Vec<WindowInfo>,
+        active_space_id: u64,
+        frontmost_pid: Option<i32>,
+    ) -> Vec<u32> {
         self.active_space_id = active_space_id;
+        if let Some(pid) = frontmost_pid {
+            if pid > 0 {
+                self.frontmost_pid = Some(pid);
+            }
+        }
 
         // Preserve previously known non-empty titles if a fast-sync snapshot couldn't read AX title yet.
         let prev_titles: HashMap<u32, String> = self
@@ -305,6 +318,7 @@ mod tests {
                 mk_win(30, 300, 2, "Code", "main.rs"),
             ],
             1,
+            None,
         );
 
         assert_eq!(reg.record_focus(10, 100), None);
@@ -334,7 +348,7 @@ mod tests {
 
         let normal = mk_win(5, 14, 4, "Chrome", "GitHub");
 
-        reg.update_snapshot(vec![tiny, dock, other_space, minimized, normal], 1);
+        reg.update_snapshot(vec![tiny, dock, other_space, minimized, normal], 1, None);
 
         let all = reg.ordered_windows(SpaceScope::All, true, None);
         assert_eq!(
@@ -355,8 +369,8 @@ mod tests {
     #[test]
     fn preserves_known_titles_during_fast_sync() {
         let mut reg = WindowRegistry::new();
-        reg.update_snapshot(vec![mk_win(77, 500, 0, "Safari", "My Important Tab")], 1);
-        reg.update_snapshot(vec![mk_win(77, 500, 0, "Safari", "")], 1);
+        reg.update_snapshot(vec![mk_win(77, 500, 0, "Safari", "My Important Tab")], 1, None);
+        reg.update_snapshot(vec![mk_win(77, 500, 0, "Safari", "")], 1, None);
         let ordered = reg.ordered_windows(SpaceScope::All, true, None);
         assert_eq!(ordered[0].window_title, "My Important Tab");
     }
