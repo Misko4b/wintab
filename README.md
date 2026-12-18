@@ -17,7 +17,7 @@ Fast, zero-telemetry Windows-style `Alt+Tab` / `Cmd+Tab` window switcher for mac
 - **No background screen recording:** captures previews single-shot on demand (never runs a continuous `SCStream`). Includes a 1-click **"Zero Screen Recording"** mode (icons + titles only, zero macOS alerts).
 - **Reliable multi-monitor & Spaces:** tracks all windows (including minimized, hidden, and other Spaces) independently of screen capture; auto-recovers after sleep/wake.
 - **Native window controls on every card:** `🔴 Close` · `🟡 Minimize` · `🟢 Fullscreen` · `⏻ Quit App (⌘Q)`.
-- **Private & lightweight:** 0 external Rust crates, 0 network frameworks (`otool -L`), ~520 KB binary, ~13 MB RAM.
+- **Private & lightweight:** 0 external Rust crates, 0 network frameworks (`otool -L`), ~520 KB binary, ~13 MB RAM, built-in **English / Russian** UI switcher in menu bar.
 
 ### Install (macOS 14+, Apple Silicon & Intel)
 Requires [Xcode Command Line Tools](https://developer.apple.com/xcode/) (`xcode-select --install`) and [Rust 1.85+](https://rustup.rs/).
@@ -51,7 +51,7 @@ This builds `WinTab.app`, copies it to `/Applications`, enables LaunchAgent auto
 - **Без постоянной записи экрана в фоне:** превью снимаются одиночным кадром по запросу (без `SCStream`). В меню-баре есть режим **«Без записи экрана»** — только иконки и заголовки, ноль системных предупреждений.
 - **Стабильная работа на нескольких мониторах и Spaces:** показывает обычные, свернутые, скрытые окна и другие рабочие столы, сам восстанавливает перехват после сна.
 - **Кнопки управления на каждой карточке:** `🔴 Закрыть` · `🟡 Свернуть` · `🟢 Полный экран` · `⏻ Выйти из приложения (⌘Q)`.
-- **Без телеметрии и лишней нагрузки:** 0 сторонних крейтов, 0 сетевых фреймворков (`otool -L`), бинарник ~520 КБ, ~13 МБ RAM.
+- **Без телеметрии и лишней нагрузки:** 0 сторонних крейтов, 0 сетевых фреймворков (`otool -L`), бинарник ~520 КБ, ~13 МБ RAM, переключение языка **English / Русский** в меню-баре.
 
 ### Установка (macOS 14+, Apple Silicon и Intel)
 Нужны Xcode Command Line Tools (`xcode-select --install`) и [Rust 1.85+](https://rustup.rs/).

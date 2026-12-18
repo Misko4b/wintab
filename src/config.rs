@@ -96,6 +96,36 @@ impl SpaceScope {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Language {
+    En = 0,
+    Ru = 1,
+}
+
+impl Language {
+    pub fn from_i32(v: i32) -> Self {
+        match v {
+            1 => Self::Ru,
+            _ => Self::En,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Ru => "ru",
+        }
+    }
+
+    pub fn from_str(s: &str) -> Self {
+        match s.trim() {
+            "ru" => Self::Ru,
+            _ => Self::En,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub shortcut_mode: ShortcutMode,
@@ -103,6 +133,7 @@ pub struct Config {
     pub space_scope: SpaceScope,
     pub show_minimized: bool,
     pub launch_at_login: bool,
+    pub language: Language,
 }
 
 impl Default for Config {
@@ -113,6 +144,7 @@ impl Default for Config {
             space_scope: SpaceScope::All,
             show_minimized: true,
             launch_at_login: true,
+            language: Language::En,
         }
     }
 }
@@ -154,12 +186,13 @@ impl Config {
 
     pub fn to_json(&self) -> String {
         format!(
-            "{{\n  \"shortcut_mode\": \"{}\",\n  \"preview_mode\": \"{}\",\n  \"space_scope\": \"{}\",\n  \"show_minimized\": {},\n  \"launch_at_login\": {}\n}}\n",
+            "{{\n  \"shortcut_mode\": \"{}\",\n  \"preview_mode\": \"{}\",\n  \"space_scope\": \"{}\",\n  \"show_minimized\": {},\n  \"launch_at_login\": {},\n  \"language\": \"{}\"\n}}\n",
             self.shortcut_mode.as_str(),
             self.preview_mode.as_str(),
             self.space_scope.as_str(),
             self.show_minimized,
-            self.launch_at_login
+            self.launch_at_login,
+            self.language.as_str()
         )
     }
 
@@ -178,6 +211,7 @@ impl Config {
                 "space_scope" => cfg.space_scope = SpaceScope::from_str(val),
                 "show_minimized" => cfg.show_minimized = val == "true",
                 "launch_at_login" => cfg.launch_at_login = val == "true",
+                "language" => cfg.language = Language::from_str(val),
                 _ => {}
             }
         }
@@ -197,6 +231,7 @@ mod tests {
             space_scope: SpaceScope::Current,
             show_minimized: false,
             launch_at_login: false,
+            language: Language::Ru,
         };
         let encoded = cfg.to_json();
         let decoded = Config::from_json(&encoded);

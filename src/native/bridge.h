@@ -27,6 +27,12 @@ enum {
     WINTAB_SPACES_CURRENT = 1      // Show only current Space windows
 };
 
+// UI Languages
+enum {
+    WINTAB_LANG_EN = 0,
+    WINTAB_LANG_RU = 1
+};
+
 // Input & UI events dispatched from native macOS layer -> Rust state machine
 enum {
     WINTAB_KEY_TRIGGER_NEXT          = 1,
@@ -68,7 +74,8 @@ enum {
     WINTAB_MENU_OPEN_ACCESSIBILITY   = 7,
     WINTAB_MENU_OPEN_SCREEN_REC      = 8,
     WINTAB_MENU_CLEAR_THUMB_CACHE    = 9,
-    WINTAB_MENU_REBUILD_EVENT_TAP    = 10
+    WINTAB_MENU_REBUILD_EVENT_TAP    = 10,
+    WINTAB_MENU_SET_LANGUAGE         = 11
 };
 
 // Raw window info passed from Objective-C -> Rust
@@ -129,7 +136,8 @@ extern void    wintab_macos_init_and_run(int32_t shortcut_mode,
                                          int32_t preview_mode,
                                          int32_t space_scope,
                                          int32_t show_minimized,
-                                         int32_t launch_at_login);
+                                         int32_t launch_at_login,
+                                         int32_t language);
 extern void    wintab_macos_request_windows_refresh(int32_t sync_fast);
 extern void    wintab_macos_schedule_overlay_reveal(int32_t delay_ms, int32_t token);
 extern void    wintab_macos_cancel_overlay_reveal(void);
@@ -138,6 +146,7 @@ extern void    wintab_macos_show_overlay(const WinTabRenderItem *items,
                                          int32_t columns,
                                          int32_t selected_index,
                                          int32_t preview_mode,
+                                         int32_t language,
                                          const char *header_hint);
 extern void    wintab_macos_update_selection(int32_t selected_index);
 extern void    wintab_macos_hide_overlay(void);
@@ -160,6 +169,7 @@ extern void    wintab_macos_sync_menu_state(int32_t shortcut_mode,
                                             int32_t space_scope,
                                             int32_t show_minimized,
                                             int32_t launch_at_login,
+                                            int32_t language,
                                             int32_t tap_healthy,
                                             int32_t ax_granted,
                                             int32_t sr_granted);
@@ -201,6 +211,7 @@ void wintab_overlay_show(const WinTabRenderItem *items,
                          int32_t columns,
                          int32_t selected_index,
                          int32_t preview_mode,
+                         int32_t language,
                          NSString *header_hint);
 void wintab_overlay_update_selection(int32_t selected_index);
 void wintab_overlay_refresh_thumbnail(uint32_t window_id);

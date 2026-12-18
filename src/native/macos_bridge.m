@@ -117,17 +117,26 @@ static NSImage *make_menubar_icon(void) {
 @interface WinTabAppDelegate : NSObject <NSApplicationDelegate>
 @property (nonatomic, strong) NSStatusItem *statusItem;
 @property (nonatomic, strong) NSMenuItem *miStatus;
+@property (nonatomic, strong) NSMenuItem *miHdrShortcut;
 @property (nonatomic, strong) NSMenuItem *miShortcutCmd;
 @property (nonatomic, strong) NSMenuItem *miShortcutOpt;
 @property (nonatomic, strong) NSMenuItem *miShortcutBoth;
+@property (nonatomic, strong) NSMenuItem *miHdrPreview;
 @property (nonatomic, strong) NSMenuItem *miPreviewLive;
 @property (nonatomic, strong) NSMenuItem *miPreviewNoSR;
 @property (nonatomic, strong) NSMenuItem *miSpacesAll;
 @property (nonatomic, strong) NSMenuItem *miSpacesCurrent;
 @property (nonatomic, strong) NSMenuItem *miShowMinimized;
 @property (nonatomic, strong) NSMenuItem *miLaunchAtLogin;
+@property (nonatomic, strong) NSMenuItem *miHdrLanguage;
+@property (nonatomic, strong) NSMenuItem *miLangEn;
+@property (nonatomic, strong) NSMenuItem *miLangRu;
+@property (nonatomic, strong) NSMenuItem *miHdrPerm;
 @property (nonatomic, strong) NSMenuItem *miPermAX;
 @property (nonatomic, strong) NSMenuItem *miPermSR;
+@property (nonatomic, strong) NSMenuItem *miRebuildTap;
+@property (nonatomic, strong) NSMenuItem *miClearCache;
+@property (nonatomic, strong) NSMenuItem *miQuit;
 @property (nonatomic, strong) NSTimer *watchdogTimer;
 @end
 
@@ -138,96 +147,111 @@ static WinTabAppDelegate *g_delegate = nil;
 - (void)buildMenu {
     self.statusItem = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
     self.statusItem.button.image = make_menubar_icon();
-    self.statusItem.button.toolTip = @"WinTab — быстрый переключатель окон (Rust)";
+    self.statusItem.button.toolTip = @"WinTab — fast window switcher (Rust)";
 
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"WinTab"];
 
-    self.miStatus = [[NSMenuItem alloc] initWithTitle:@"WinTab · Запуск..." action:nil keyEquivalent:@""];
+    self.miStatus = [[NSMenuItem alloc] initWithTitle:@"WinTab · Starting..." action:nil keyEquivalent:@""];
     self.miStatus.enabled = NO;
     [menu addItem:self.miStatus];
     [menu addItem:[NSMenuItem separatorItem]];
 
     // Shortcut preset
-    NSMenuItem *hdrShortcut = [[NSMenuItem alloc] initWithTitle:@"Сочетание клавиш" action:nil keyEquivalent:@""];
-    hdrShortcut.enabled = NO;
-    [menu addItem:hdrShortcut];
+    self.miHdrShortcut = [[NSMenuItem alloc] initWithTitle:@"Shortcut" action:nil keyEquivalent:@""];
+    self.miHdrShortcut.enabled = NO;
+    [menu addItem:self.miHdrShortcut];
 
-    self.miShortcutCmd = [[NSMenuItem alloc] initWithTitle:@"⌘ + Tab  (как AltTab / macOS)" action:@selector(onShortcutCmd:) keyEquivalent:@""];
+    self.miShortcutCmd = [[NSMenuItem alloc] initWithTitle:@"⌘ + Tab" action:@selector(onShortcutCmd:) keyEquivalent:@""];
     self.miShortcutCmd.target = self;
     [menu addItem:self.miShortcutCmd];
 
-    self.miShortcutOpt = [[NSMenuItem alloc] initWithTitle:@"⌥ + Tab  (классический Alt+Tab)" action:@selector(onShortcutOpt:) keyEquivalent:@""];
+    self.miShortcutOpt = [[NSMenuItem alloc] initWithTitle:@"⌥ + Tab" action:@selector(onShortcutOpt:) keyEquivalent:@""];
     self.miShortcutOpt.target = self;
     [menu addItem:self.miShortcutOpt];
 
-    self.miShortcutBoth = [[NSMenuItem alloc] initWithTitle:@"Оба: ⌘ + Tab и ⌥ + Tab" action:@selector(onShortcutBoth:) keyEquivalent:@""];
+    self.miShortcutBoth = [[NSMenuItem alloc] initWithTitle:@"Both: ⌘ + Tab and ⌥ + Tab" action:@selector(onShortcutBoth:) keyEquivalent:@""];
     self.miShortcutBoth.target = self;
     [menu addItem:self.miShortcutBoth];
 
     [menu addItem:[NSMenuItem separatorItem]];
 
     // Preview mode
-    NSMenuItem *hdrPreview = [[NSMenuItem alloc] initWithTitle:@"Режим превью" action:nil keyEquivalent:@""];
-    hdrPreview.enabled = NO;
-    [menu addItem:hdrPreview];
+    self.miHdrPreview = [[NSMenuItem alloc] initWithTitle:@"Preview Mode" action:nil keyEquivalent:@""];
+    self.miHdrPreview.enabled = NO;
+    [menu addItem:self.miHdrPreview];
 
-    self.miPreviewLive = [[NSMenuItem alloc] initWithTitle:@"Живые превью (по запросу, без записи в фоне)" action:@selector(onPreviewLive:) keyEquivalent:@""];
+    self.miPreviewLive = [[NSMenuItem alloc] initWithTitle:@"Live Previews (on demand, no background stream)" action:@selector(onPreviewLive:) keyEquivalent:@""];
     self.miPreviewLive.target = self;
     [menu addItem:self.miPreviewLive];
 
-    self.miPreviewNoSR = [[NSMenuItem alloc] initWithTitle:@"Без записи экрана (иконки + заголовки, 0 алертов)" action:@selector(onPreviewNoSR:) keyEquivalent:@""];
+    self.miPreviewNoSR = [[NSMenuItem alloc] initWithTitle:@"Zero Screen Recording (icons + titles, 0 alerts)" action:@selector(onPreviewNoSR:) keyEquivalent:@""];
     self.miPreviewNoSR.target = self;
     [menu addItem:self.miPreviewNoSR];
 
     [menu addItem:[NSMenuItem separatorItem]];
 
     // Spaces & window filter
-    self.miSpacesAll = [[NSMenuItem alloc] initWithTitle:@"Все рабочие столы (Spaces)" action:@selector(onSpacesAll:) keyEquivalent:@""];
+    self.miSpacesAll = [[NSMenuItem alloc] initWithTitle:@"All Spaces" action:@selector(onSpacesAll:) keyEquivalent:@""];
     self.miSpacesAll.target = self;
     [menu addItem:self.miSpacesAll];
 
-    self.miSpacesCurrent = [[NSMenuItem alloc] initWithTitle:@"Только текущий рабочий стол" action:@selector(onSpacesCurrent:) keyEquivalent:@""];
+    self.miSpacesCurrent = [[NSMenuItem alloc] initWithTitle:@"Current Space Only" action:@selector(onSpacesCurrent:) keyEquivalent:@""];
     self.miSpacesCurrent.target = self;
     [menu addItem:self.miSpacesCurrent];
 
-    self.miShowMinimized = [[NSMenuItem alloc] initWithTitle:@"Показывать свернутые окна" action:@selector(onToggleMinimized:) keyEquivalent:@""];
+    self.miShowMinimized = [[NSMenuItem alloc] initWithTitle:@"Show Minimized Windows" action:@selector(onToggleMinimized:) keyEquivalent:@""];
     self.miShowMinimized.target = self;
     [menu addItem:self.miShowMinimized];
 
     [menu addItem:[NSMenuItem separatorItem]];
 
-    self.miLaunchAtLogin = [[NSMenuItem alloc] initWithTitle:@"Автозапуск вместе с macOS" action:@selector(onToggleLogin:) keyEquivalent:@""];
+    self.miLaunchAtLogin = [[NSMenuItem alloc] initWithTitle:@"Launch at Login" action:@selector(onToggleLogin:) keyEquivalent:@""];
     self.miLaunchAtLogin.target = self;
     [menu addItem:self.miLaunchAtLogin];
 
     [menu addItem:[NSMenuItem separatorItem]];
 
-    // Permissions & Maintenance
-    NSMenuItem *hdrPerm = [[NSMenuItem alloc] initWithTitle:@"Разрешения и обслуживание" action:nil keyEquivalent:@""];
-    hdrPerm.enabled = NO;
-    [menu addItem:hdrPerm];
+    // Language switch (English / Russian)
+    self.miHdrLanguage = [[NSMenuItem alloc] initWithTitle:@"Language" action:nil keyEquivalent:@""];
+    self.miHdrLanguage.enabled = NO;
+    [menu addItem:self.miHdrLanguage];
 
-    self.miPermAX = [[NSMenuItem alloc] initWithTitle:@"Универсальный доступ (Accessibility)..." action:@selector(onOpenAX:) keyEquivalent:@""];
-    self.miPermAX.target = self;
-    [menu addItem:self.miPermAX];
+    self.miLangEn = [[NSMenuItem alloc] initWithTitle:@"English" action:@selector(onLangEn:) keyEquivalent:@""];
+    self.miLangEn.target = self;
+    [menu addItem:self.miLangEn];
 
-    self.miPermSR = [[NSMenuItem alloc] initWithTitle:@"Запись экрана (Screen Recording)..." action:@selector(onOpenSR:) keyEquivalent:@""];
-    self.miPermSR.target = self;
-    [menu addItem:self.miPermSR];
-
-    NSMenuItem *miRebuild = [[NSMenuItem alloc] initWithTitle:@"Перезапустить перехват клавиш" action:@selector(onRebuildTap:) keyEquivalent:@""];
-    miRebuild.target = self;
-    [menu addItem:miRebuild];
-
-    NSMenuItem *miClear = [[NSMenuItem alloc] initWithTitle:@"Очистить кэш превью" action:@selector(onClearCache:) keyEquivalent:@""];
-    miClear.target = self;
-    [menu addItem:miClear];
+    self.miLangRu = [[NSMenuItem alloc] initWithTitle:@"Русский" action:@selector(onLangRu:) keyEquivalent:@""];
+    self.miLangRu.target = self;
+    [menu addItem:self.miLangRu];
 
     [menu addItem:[NSMenuItem separatorItem]];
 
-    NSMenuItem *miQuit = [[NSMenuItem alloc] initWithTitle:@"Выйти из WinTab" action:@selector(onQuit:) keyEquivalent:@"q"];
-    miQuit.target = self;
-    [menu addItem:miQuit];
+    // Permissions & Maintenance
+    self.miHdrPerm = [[NSMenuItem alloc] initWithTitle:@"Permissions & Maintenance" action:nil keyEquivalent:@""];
+    self.miHdrPerm.enabled = NO;
+    [menu addItem:self.miHdrPerm];
+
+    self.miPermAX = [[NSMenuItem alloc] initWithTitle:@"Accessibility..." action:@selector(onOpenAX:) keyEquivalent:@""];
+    self.miPermAX.target = self;
+    [menu addItem:self.miPermAX];
+
+    self.miPermSR = [[NSMenuItem alloc] initWithTitle:@"Screen Recording..." action:@selector(onOpenSR:) keyEquivalent:@""];
+    self.miPermSR.target = self;
+    [menu addItem:self.miPermSR];
+
+    self.miRebuildTap = [[NSMenuItem alloc] initWithTitle:@"Restart Key Interception (EventTap)" action:@selector(onRebuildTap:) keyEquivalent:@""];
+    self.miRebuildTap.target = self;
+    [menu addItem:self.miRebuildTap];
+
+    self.miClearCache = [[NSMenuItem alloc] initWithTitle:@"Clear Preview Cache" action:@selector(onClearCache:) keyEquivalent:@""];
+    self.miClearCache.target = self;
+    [menu addItem:self.miClearCache];
+
+    [menu addItem:[NSMenuItem separatorItem]];
+
+    self.miQuit = [[NSMenuItem alloc] initWithTitle:@"Quit WinTab" action:@selector(onQuit:) keyEquivalent:@"q"];
+    self.miQuit.target = self;
+    [menu addItem:self.miQuit];
 
     self.statusItem.menu = menu;
 }
@@ -329,6 +353,8 @@ static WinTabAppDelegate *g_delegate = nil;
 - (void)onSpacesCurrent:(id)sender  { wintab_rust_on_menu_action(WINTAB_MENU_SET_SPACE_SCOPE, WINTAB_SPACES_CURRENT); }
 - (void)onToggleMinimized:(id)s     { wintab_rust_on_menu_action(WINTAB_MENU_TOGGLE_MINIMIZED, 0); }
 - (void)onToggleLogin:(id)s         { wintab_rust_on_menu_action(WINTAB_MENU_TOGGLE_LAUNCH_LOGIN, 0); }
+- (void)onLangEn:(id)s              { wintab_rust_on_menu_action(WINTAB_MENU_SET_LANGUAGE, WINTAB_LANG_EN); }
+- (void)onLangRu:(id)s              { wintab_rust_on_menu_action(WINTAB_MENU_SET_LANGUAGE, WINTAB_LANG_RU); }
 - (void)onOpenAX:(id)s              { wintab_rust_on_menu_action(WINTAB_MENU_OPEN_ACCESSIBILITY, 0); }
 - (void)onOpenSR:(id)s              { wintab_rust_on_menu_action(WINTAB_MENU_OPEN_SCREEN_REC, 0); }
 - (void)onRebuildTap:(id)s          { wintab_rust_on_menu_action(WINTAB_MENU_REBUILD_EVENT_TAP, 0); }
@@ -343,20 +369,61 @@ static WinTabAppDelegate *g_delegate = nil;
                   spaces:(int32_t)spaces
                minimized:(int32_t)minimized
                    login:(int32_t)login
+                language:(int32_t)language
                      tap:(int32_t)tap
                       ax:(int32_t)ax
                       sr:(int32_t)sr {
+    BOOL ru = (language == WINTAB_LANG_RU);
+
+    self.statusItem.button.toolTip = ru
+        ? @"WinTab — быстрый переключатель окон (Rust)"
+        : @"WinTab — fast window switcher (Rust)";
+
     if (!ax) {
-        self.miStatus.title = @"⚠ Нужен Универсальный доступ (Accessibility)";
+        self.miStatus.title = ru
+            ? @"⚠ Нужен Универсальный доступ (Accessibility)"
+            : @"⚠ Accessibility permission required";
     } else if (!tap) {
-        self.miStatus.title = @"⚠ EventTap восстанавливается...";
+        self.miStatus.title = ru
+            ? @"⚠ EventTap восстанавливается..."
+            : @"⚠ Restoring EventTap...";
     } else if (preview == WINTAB_PREVIEW_NO_SCREEN_RECORDING) {
-        self.miStatus.title = @"● Активен · Режим без записи экрана";
+        self.miStatus.title = ru
+            ? @"● Активен · Режим без записи экрана"
+            : @"● Active · Zero Screen Recording mode";
     } else if (!sr) {
-        self.miStatus.title = @"● Активен · Для превью нужна Запись экрана";
+        self.miStatus.title = ru
+            ? @"● Активен · Для превью нужна Запись экрана"
+            : @"● Active · Grant Screen Recording for thumbnails";
     } else {
-        self.miStatus.title = @"● Активен · EventTap OK · Без фоновой записи";
+        self.miStatus.title = ru
+            ? @"● Активен · EventTap OK · Без фоновой записи"
+            : @"● Active · EventTap OK · No background stream";
     }
+
+    self.miHdrShortcut.title  = ru ? @"Сочетание клавиш" : @"Shortcut";
+    self.miShortcutCmd.title  = ru ? @"⌘ + Tab  (как AltTab / macOS)" : @"⌘ + Tab  (macOS / AltTab style)";
+    self.miShortcutOpt.title  = ru ? @"⌥ + Tab  (классический Alt+Tab)" : @"⌥ + Tab  (classic Windows Alt+Tab)";
+    self.miShortcutBoth.title = ru ? @"Оба: ⌘ + Tab и ⌥ + Tab" : @"Both: ⌘ + Tab and ⌥ + Tab";
+
+    self.miHdrPreview.title  = ru ? @"Режим превью" : @"Preview Mode";
+    self.miPreviewLive.title = ru
+        ? @"Живые превью (по запросу, без записи в фоне)"
+        : @"Live Previews (on demand, no background stream)";
+    self.miPreviewNoSR.title = ru
+        ? @"Без записи экрана (иконки + заголовки, 0 алертов)"
+        : @"Zero Screen Recording (icons + titles, 0 alerts)";
+
+    self.miSpacesAll.title     = ru ? @"Все рабочие столы (Spaces)" : @"All Spaces";
+    self.miSpacesCurrent.title = ru ? @"Только текущий рабочий стол" : @"Current Space Only";
+    self.miShowMinimized.title = ru ? @"Показывать свернутые окна" : @"Show Minimized Windows";
+    self.miLaunchAtLogin.title = ru ? @"Автозапуск вместе с macOS" : @"Launch at Login";
+
+    self.miHdrLanguage.title = ru ? @"Язык / Language" : @"Language";
+    self.miHdrPerm.title     = ru ? @"Разрешения и обслуживание" : @"Permissions & Maintenance";
+    self.miRebuildTap.title  = ru ? @"Перезапустить перехват клавиш" : @"Restart Key Interception (EventTap)";
+    self.miClearCache.title  = ru ? @"Очистить кэш превью" : @"Clear Preview Cache";
+    self.miQuit.title        = ru ? @"Выйти из WinTab" : @"Quit WinTab";
 
     self.miShortcutCmd.state  = (shortcut == WINTAB_SHORTCUT_CMD_TAB) ? NSControlStateValueOn : NSControlStateValueOff;
     self.miShortcutOpt.state  = (shortcut == WINTAB_SHORTCUT_OPT_TAB) ? NSControlStateValueOn : NSControlStateValueOff;
@@ -371,8 +438,15 @@ static WinTabAppDelegate *g_delegate = nil;
     self.miShowMinimized.state = minimized ? NSControlStateValueOn : NSControlStateValueOff;
     self.miLaunchAtLogin.state = login     ? NSControlStateValueOn : NSControlStateValueOff;
 
-    self.miPermAX.title = ax ? @"✓ Универсальный доступ (Accessibility)" : @"✗ Выдать Универсальный доступ (Accessibility)...";
-    self.miPermSR.title = sr ? @"✓ Запись экрана (Screen Recording)" : @"○ Запись экрана (опционально для превью)...";
+    self.miLangEn.state = !ru ? NSControlStateValueOn : NSControlStateValueOff;
+    self.miLangRu.state =  ru ? NSControlStateValueOn : NSControlStateValueOff;
+
+    self.miPermAX.title = ax
+        ? (ru ? @"✓ Универсальный доступ (Accessibility)" : @"✓ Accessibility Granted")
+        : (ru ? @"✗ Выдать Универсальный доступ (Accessibility)..." : @"✗ Grant Accessibility Permission...");
+    self.miPermSR.title = sr
+        ? (ru ? @"✓ Запись экрана (Screen Recording)" : @"✓ Screen Recording Granted")
+        : (ru ? @"○ Запись экрана (опционально для превью)..." : @"○ Screen Recording (optional for thumbnails)...");
 }
 
 @end
@@ -382,6 +456,7 @@ void wintab_macos_sync_menu_state(int32_t shortcut_mode,
                                   int32_t space_scope,
                                   int32_t show_minimized,
                                   int32_t launch_at_login,
+                                  int32_t language,
                                   int32_t tap_healthy,
                                   int32_t ax_granted,
                                   int32_t sr_granted) {
@@ -391,6 +466,7 @@ void wintab_macos_sync_menu_state(int32_t shortcut_mode,
                               spaces:space_scope
                            minimized:show_minimized
                                login:launch_at_login
+                            language:language
                                  tap:tap_healthy
                                   ax:ax_granted
                                   sr:sr_granted];
@@ -406,7 +482,8 @@ void wintab_macos_init_and_run(int32_t shortcut_mode,
                                int32_t preview_mode,
                                int32_t space_scope,
                                int32_t show_minimized,
-                               int32_t launch_at_login) {
+                               int32_t launch_at_login,
+                               int32_t language) {
     @autoreleasepool {
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -421,6 +498,7 @@ void wintab_macos_init_and_run(int32_t shortcut_mode,
                 space_scope,
                 show_minimized,
                 launch_at_login,
+                language,
                 wintab_event_tap_is_healthy() ? 1 : 0,
                 AXIsProcessTrusted() ? 1 : 0,
                 CGPreflightScreenCaptureAccess() ? 1 : 0

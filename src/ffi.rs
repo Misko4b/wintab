@@ -3,7 +3,7 @@ use std::os::raw::c_char;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use crate::config::{Config, PreviewMode, ShortcutMode, SpaceScope};
+use crate::config::{Config, Language, PreviewMode, ShortcutMode, SpaceScope};
 use crate::switcher::{InputEvent, SwitcherEffect, SwitcherEngine};
 use crate::window::WindowInfo;
 
@@ -52,6 +52,7 @@ unsafe extern "C" {
         space_scope: i32,
         show_minimized: i32,
         launch_at_login: i32,
+        language: i32,
     );
     pub fn wintab_macos_request_windows_refresh(sync_fast: i32);
     pub fn wintab_macos_schedule_overlay_reveal(delay_ms: i32, token: i32);
@@ -62,6 +63,7 @@ unsafe extern "C" {
         columns: i32,
         selected_index: i32,
         preview_mode: i32,
+        language: i32,
         header_hint: *const c_char,
     );
     pub fn wintab_macos_update_selection(selected_index: i32);
@@ -86,6 +88,7 @@ unsafe extern "C" {
         space_scope: i32,
         show_minimized: i32,
         launch_at_login: i32,
+        language: i32,
         tap_healthy: i32,
         ax_granted: i32,
         sr_granted: i32,
@@ -140,6 +143,7 @@ pub fn run_app() {
             cfg.space_scope as i32,
             if cfg.show_minimized { 1 } else { 0 },
             if cfg.launch_at_login { 1 } else { 0 },
+            cfg.language as i32,
         );
     }
 }
@@ -189,7 +193,7 @@ fn map_key_event(kind: i32, payload: i32) -> Option<InputEvent> {
     }
 }
 
-fn execute_effects(effects: Vec<SwitcherEffect>, preview_mode: PreviewMode) {
+fn execute_effects(effects: Vec<SwitcherEffect>, preview_mode: PreviewMode, language: Language) {
     for effect in effects {
         match effect {
             SwitcherEffect::ScheduleOverlayReveal { delay_ms, token } => unsafe {
@@ -239,6 +243,7 @@ fn execute_effects(effects: Vec<SwitcherEffect>, preview_mode: PreviewMode) {
                         columns as i32,
                         selected_index as i32,
                         preview_mode as i32,
+                        language as i32,
                         c_hint.as_ptr(),
                     );
                 }
@@ -296,6 +301,7 @@ fn push_menu_state(st: &AppState) {
             st.config.space_scope as i32,
             if st.config.show_minimized { 1 } else { 0 },
             if st.config.launch_at_login { 1 } else { 0 },
+            st.config.language as i32,
             st.tap_healthy,
             st.ax_granted,
             st.sr_granted,
@@ -357,39 +363,39 @@ pub extern "C" fn wintab_rust_on_key_event(kind: i32, payload: i32) {
         }
     }
 
-    let (effects, preview_mode, is_active) = {
+    let (effects, preview_mode, language, is_active) = {
         let mut guard = state().lock().unwrap();
         let cfg = guard.config.clone();
         let effects = guard.engine.handle_input(event, &cfg);
         let active = guard.engine.active;
-        (effects, cfg.preview_mode, active)
+        (effects, cfg.preview_mode, cfg.language, active)
     };
 
     SWITCHER_ACTIVE.store(if is_active { 1 } else { 0 }, Ordering::Release);
-    execute_effects(effects, preview_mode);
+    execute_effects(effects, preview_mode, language);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn wintab_rust_on_window_focused(window_id: u32, pid: i32) {
-    let (effects, preview_mode) = {
+    let (effects, preview_mode, language) = {
         let mut guard = state().lock().unwrap();
         let cfg = guard.config.clone();
         let effects = guard.engine.on_window_focused(window_id, pid, &cfg);
-        (effects, cfg.preview_mode)
+        (effects, cfg.preview_mode, cfg.language)
     };
-    execute_effects(effects, preview_mode);
+    execute_effects(effects, preview_mode, language);
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn wintab_rust_on_app_terminated(pid: i32) {
-    let (effects, preview_mode, is_active) = {
+    let (effects, preview_mode, language, is_active) = {
         let mut guard = state().lock().unwrap();
         let cfg = guard.config.clone();
         let effects = guard.engine.on_app_terminated(pid, &cfg);
-        (effects, cfg.preview_mode, guard.engine.active)
+        (effects, cfg.preview_mode, cfg.language, guard.engine.active)
     };
     SWITCHER_ACTIVE.store(if is_active { 1 } else { 0 }, Ordering::Release);
-    execute_effects(effects, preview_mode);
+    execute_effects(effects, preview_mode, language);
 }
 
 #[unsafe(no_mangle)]
@@ -423,13 +429,14 @@ pub extern "C" fn wintab_rust_on_windows_snapshot(
         }
     }
 
-    let (effects, preview_mode) = {
+    let (effects, preview_mode, language) = {
         let mut guard = state().lock().unwrap();
         let pm = guard.config.preview_mode;
+        let lang = guard.config.language;
         let effects = guard.engine.on_windows_snapshot(raw, active_space_id);
-        (effects, pm)
+        (effects, pm, lang)
     };
-    execute_effects(effects, preview_mode);
+    execute_effects(effects, preview_mode, language);
 }
 
 #[unsafe(no_mangle)]
@@ -474,6 +481,10 @@ pub extern "C" fn wintab_rust_on_menu_action(action: i32, value: i32) {
             8 => open_pane = Some(1),
             9 => should_clear_cache = true,
             10 => rebuild_tap = true,
+            11 => {
+                guard.config.language = Language::from_i32(value);
+                let _ = guard.config.save();
+            }
             _ => {}
         }
         if toggle_login.is_none() {

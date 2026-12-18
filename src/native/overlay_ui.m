@@ -235,6 +235,7 @@ typedef NS_ENUM(NSInteger, WinTabLightKind) {
 @property (nonatomic, assign) BOOL selected;
 @property (nonatomic, assign) BOOL hovered;
 @property (nonatomic, assign) BOOL compactMode;
+@property (nonatomic, assign) BOOL isRu;
 @property (nonatomic, assign) BOOL isMinimized;
 @property (nonatomic, assign) BOOL isHidden;
 @property (nonatomic, assign) BOOL isFullscreen;
@@ -253,7 +254,8 @@ typedef NS_ENUM(NSInteger, WinTabLightKind) {
 - (instancetype)initWithFrame:(NSRect)frame
                         index:(NSInteger)idx
                          item:(const WinTabRenderItem *)item
-                  compactMode:(BOOL)compact;
+                  compactMode:(BOOL)compact
+                         isRu:(BOOL)isRu;
 - (void)applySelected:(BOOL)sel;
 - (void)refreshThumbnail;
 @end
@@ -268,7 +270,8 @@ static BOOL    g_mouse_moved_since_open = NO;
 - (instancetype)initWithFrame:(NSRect)frame
                         index:(NSInteger)idx
                          item:(const WinTabRenderItem *)item
-                  compactMode:(BOOL)compact {
+                  compactMode:(BOOL)compact
+                         isRu:(BOOL)isRu {
     self = [super initWithFrame:frame];
     if (!self) return nil;
 
@@ -286,6 +289,7 @@ static BOOL    g_mouse_moved_since_open = NO;
     _windowTitle = item->window_title ? [NSString stringWithUTF8String:item->window_title] : @"";
     _selected = item->is_selected != 0;
     _compactMode = compact;
+    _isRu = isRu;
     _isMinimized = item->is_minimized != 0;
     _isHidden = item->is_hidden != 0;
     _isFullscreen = item->is_fullscreen != 0;
@@ -316,10 +320,10 @@ static BOOL    g_mouse_moved_since_open = NO;
 }
 
 - (NSString *)statusBadgeText {
-    if (_isMinimized) return @"Свернуто";
-    if (_isHidden) return @"Скрыто";
-    if (_isFullscreen) return @"Полный экран";
-    if (_isOtherSpace) return @"Другой стол";
+    if (_isMinimized) return _isRu ? @"Свернуто" : @"Minimized";
+    if (_isHidden) return _isRu ? @"Скрыто" : @"Hidden";
+    if (_isFullscreen) return _isRu ? @"Полный экран" : @"Fullscreen";
+    if (_isOtherSpace) return _isRu ? @"Другой стол" : @"Other Space";
     return nil;
 }
 
@@ -355,7 +359,7 @@ static BOOL    g_mouse_moved_since_open = NO;
 
     _btnClose = [[WinTabTrafficLightButton alloc] initWithFrame:NSMakeRect(xRed, y, btnW, 18.0)
                                                            kind:WinTabLightClose
-                                                        tooltip:@"Закрыть окно (W)"];
+                                                        tooltip:(_isRu ? @"Закрыть окно (W)" : @"Close window (W)")];
     _btnClose.onClick = ^{
         dispatch_async(dispatch_get_main_queue(), ^{
             wintab_rust_on_key_event(WINTAB_KEY_MOUSE_CLOSE, idx);
@@ -365,7 +369,7 @@ static BOOL    g_mouse_moved_since_open = NO;
 
     _btnMinimize = [[WinTabTrafficLightButton alloc] initWithFrame:NSMakeRect(xYellow, y, btnW, 18.0)
                                                               kind:WinTabLightMinimize
-                                                           tooltip:@"Свернуть / развернуть (M)"];
+                                                           tooltip:(_isRu ? @"Свернуть / развернуть (M)" : @"Minimize / unminimize (M)")];
     _btnMinimize.onClick = ^{
         dispatch_async(dispatch_get_main_queue(), ^{
             wintab_rust_on_key_event(WINTAB_KEY_MOUSE_MINIMIZE, idx);
@@ -375,7 +379,7 @@ static BOOL    g_mouse_moved_since_open = NO;
 
     _btnFullscreen = [[WinTabTrafficLightButton alloc] initWithFrame:NSMakeRect(xGreen, y, btnW, 18.0)
                                                                 kind:WinTabLightFullscreen
-                                                             tooltip:@"Полный экран / развернуть (F)"];
+                                                             tooltip:(_isRu ? @"Полный экран / развернуть (F)" : @"Fullscreen / zoom (F)")];
     _btnFullscreen.onClick = ^{
         dispatch_async(dispatch_get_main_queue(), ^{
             wintab_rust_on_key_event(WINTAB_KEY_MOUSE_FULLSCREEN, idx);
@@ -391,7 +395,7 @@ static BOOL    g_mouse_moved_since_open = NO;
 
     _btnQuit = [[WinTabTrafficLightButton alloc] initWithFrame:NSMakeRect(xQuit, y, quitW, 18.0)
                                                           kind:WinTabLightQuit
-                                                       tooltip:@"Завершить приложение полностью (Q / ⌘Q)"];
+                                                       tooltip:(_isRu ? @"Завершить приложение полностью (Q / ⌘Q)" : @"Quit application completely (Q / ⌘Q)")];
     _btnQuit.onClick = ^{
         dispatch_async(dispatch_get_main_queue(), ^{
             wintab_rust_on_key_event(WINTAB_KEY_MOUSE_QUIT, idx);
@@ -849,6 +853,7 @@ void wintab_overlay_show(const WinTabRenderItem *items,
                          int32_t columns,
                          int32_t selected_index,
                          int32_t preview_mode,
+                         int32_t language,
                          NSString *header_hint) {
     if (!g_panel) wintab_overlay_init();
     if (!items || count == 0) {
@@ -857,6 +862,7 @@ void wintab_overlay_show(const WinTabRenderItem *items,
     }
 
     BOOL compact = (preview_mode == WINTAB_PREVIEW_NO_SCREEN_RECORDING);
+    BOOL isRu = (language == WINTAB_LANG_RU);
     NSScreen *screen = active_cursor_screen();
     NSRect visible = screen ? screen.visibleFrame : NSMakeRect(0, 0, 1440, 900);
 
@@ -937,7 +943,8 @@ void wintab_overlay_show(const WinTabRenderItem *items,
             WinTabCardView *card = [[WinTabCardView alloc] initWithFrame:cardFrame
                                                                    index:(NSInteger)idx
                                                                     item:&items[idx]
-                                                             compactMode:compact];
+                                                             compactMode:compact
+                                                                    isRu:isRu];
             [g_grid_container addSubview:card];
             [g_cards addObject:card];
         }
@@ -1052,9 +1059,10 @@ void wintab_macos_show_overlay(const WinTabRenderItem *items,
                                int32_t columns,
                                int32_t selected_index,
                                int32_t preview_mode,
+                               int32_t language,
                                const char *header_hint) {
     NSString *hint = header_hint ? [NSString stringWithUTF8String:header_hint] : @"";
-    wintab_overlay_show(items, count, columns, selected_index, preview_mode, hint);
+    wintab_overlay_show(items, count, columns, selected_index, preview_mode, language, hint);
 }
 
 void wintab_macos_update_selection(int32_t selected_index) {

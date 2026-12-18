@@ -1,4 +1,4 @@
-use crate::config::{Config, PreviewMode};
+use crate::config::{Config, Language, PreviewMode};
 use crate::window::{WindowInfo, WindowRegistry};
 
 /// Delay before visually showing the overlay on initial Cmd+Tab press.
@@ -324,7 +324,7 @@ impl SwitcherEngine {
             return Vec::new();
         }
         self.overlay_visible = true;
-        let header_hint = self.build_header_hint();
+        let header_hint = self.build_header_hint(config);
         let mut effects = vec![
             SwitcherEffect::CancelOverlayReveal,
             SwitcherEffect::ShowOverlay {
@@ -469,7 +469,7 @@ impl SwitcherEngine {
         effects
     }
 
-    fn reconcile_active_overlay(&mut self, _config: &Config, effects: &mut Vec<SwitcherEffect>) {
+    fn reconcile_active_overlay(&mut self, config: &Config, effects: &mut Vec<SwitcherEffect>) {
         if self.items.is_empty() {
             self.active = false;
             self.overlay_visible = false;
@@ -489,7 +489,7 @@ impl SwitcherEngine {
             items: self.items.clone(),
             columns: self.columns,
             selected_index: self.selected,
-            header_hint: self.build_header_hint(),
+            header_hint: self.build_header_hint(config),
         });
     }
 
@@ -544,9 +544,17 @@ impl SwitcherEngine {
         effects
     }
 
-    fn build_header_hint(&self) -> String {
-        "W закрыть  ·  M свернуть  ·  F экран  ·  Q выйти (⌘Q)  ·  1-9 переход  ·  Esc отмена"
-            .to_string()
+    fn build_header_hint(&self, config: &Config) -> String {
+        match config.language {
+            Language::En => {
+                "W close  ·  M minimize  ·  F fullscreen  ·  Q quit (⌘Q)  ·  1-9 jump  ·  Esc cancel"
+                    .to_string()
+            }
+            Language::Ru => {
+                "W закрыть  ·  M свернуть  ·  F экран  ·  Q выйти (⌘Q)  ·  1-9 переход  ·  Esc отмена"
+                    .to_string()
+            }
+        }
     }
 }
 
